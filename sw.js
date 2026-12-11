@@ -1,9 +1,7 @@
-const CACHE_NAME = 'lwagt-bewaking-v2';
+const CACHE_NAME = 'lwagt-bewaking-v3';
 const ASSETS = [
   './',
-  './index.html',
-  './manifest.json',
-  './icon.svg'
+  './index.html'
 ];
 
 self.addEventListener('install', event => {
