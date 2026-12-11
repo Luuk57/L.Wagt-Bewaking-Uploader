@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lwagt-bewaking-v1';
+const CACHE_NAME = 'lwagt-bewaking-v2';
 const ASSETS = [
   './',
   './index.html',
