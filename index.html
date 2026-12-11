@@ -30,6 +30,13 @@
 
     @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
 
+    /* Tab Navigatie */
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tab-btn { background: var(--panel); color: var(--muted); border: 1px solid var(--border); padding: 14px; border-radius: 10px; font-size: 1rem; font-weight: 700; cursor: pointer; min-height: 52px; }
+    .tab-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .tab-content { display: none; flex-direction: column; gap: 12px; }
+    .tab-content.active { display: flex; }
+
     .video-box { position: relative; width: 100%; max-height: 45vh; background: #000; border-radius: 12px; overflow: hidden; border: 2px solid var(--border); display: flex; justify-content: center; align-items: center; }
     video { width: 100%; height: 100%; object-fit: cover; }
     canvas { display: none; }
@@ -39,7 +46,7 @@
     button, select, input { font-size: 1rem; border-radius: 10px; border: 1px solid var(--border); padding: 14px; font-weight: 700; }
     select, input { background: var(--panel); color: var(--text); width: 100%; }
     
-    button { cursor: pointer; color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; transition: transform 0.1s; min-height: 56px; }
+    button { cursor: pointer; color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; transition: transform 0.1s; min-height: 54px; }
     button:active { transform: scale(0.97); }
     .btn-arm { background: #00a152; border-color: var(--green); grid-column: span 2; font-size: 1.15rem; }
     .btn-arm.active { background: #b71c1c; border-color: var(--red); }
@@ -47,15 +54,32 @@
     .btn-audio { background: #d97706; }
     .btn-audio.recording { background: var(--red); animation: pulse 1s infinite; }
     .btn-blackout { background: #1e293b; grid-column: span 2; }
+    .btn-refresh { background: var(--blue); width: 100%; }
 
     .panel { background: var(--panel); padding: 14px; border-radius: 12px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
     label { font-size: 0.9rem; color: var(--muted); font-weight: 600; }
     
-    .log-box { max-height: 160px; overflow-y: auto; font-family: monospace; font-size: 0.85rem; background: #070a0e; padding: 10px; border-radius: 8px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+    .log-box { max-height: 150px; overflow-y: auto; font-family: monospace; font-size: 0.85rem; background: #070a0e; padding: 10px; border-radius: 8px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
     .log-entry { border-bottom: 1px solid #161f2c; padding-bottom: 3px; }
     .log-ok { color: var(--green); }
     .log-warn { color: var(--amber); }
     .log-err { color: var(--red); }
+
+    /* Bestandenlijst & Viewer */
+    .file-list { display: flex; flex-direction: column; gap: 10px; }
+    .file-item { background: #0c1118; border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .file-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .file-name { font-weight: 700; font-size: 0.95rem; word-break: break-all; color: var(--text); }
+    .file-meta { font-size: 0.8rem; color: var(--muted); }
+    .file-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+    .btn-view { background: #1e3a8a; min-height: 46px; padding: 10px; font-size: 0.95rem; }
+    .btn-del { background: #7f1d1d; border-color: var(--red); min-height: 46px; padding: 10px; font-size: 0.95rem; }
+
+    .preview-box { background: #000; border: 2px solid var(--blue); border-radius: 12px; padding: 12px; display: none; flex-direction: column; gap: 10px; align-items: center; }
+    .preview-box.visible { display: flex; }
+    .preview-box img { max-width: 100%; max-height: 60vh; border-radius: 8px; }
+    .preview-box audio { width: 100%; }
+    .preview-header { width: 100%; display: flex; justify-content: space-between; align-items: center; }
 
     /* OLED Zwarte Standby Modus */
     #blackoutScreen {
@@ -72,50 +96,97 @@
     <span id="statusBadge" class="badge status-idle">Stand-by</span>
   </header>
 
-  <div class="video-box">
-    <video id="video" autoplay playsinline muted></video>
-    <canvas id="canvas"></canvas>
-    <div class="overlay-info">
-      <span id="motionMeter">Beweging: 0%</span>
-      <span id="alarmTimer"></span>
+  <nav class="tabs">
+    <button id="tabBtnCam" class="tab-btn active">📹 CAMERA & ALARM</button>
+    <button id="tabBtnFiles" class="tab-btn">📁 BESTANDEN (DRIVE)</button>
+  </nav>
+
+  <!-- TAB 1: CAMERA & BEWAKING -->
+  <div id="tabCam" class="tab-content active">
+    <div class="video-box">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="canvas"></canvas>
+      <div class="overlay-info">
+        <span id="motionMeter">Beweging: 0%</span>
+        <span id="alarmTimer"></span>
+      </div>
+    </div>
+
+    <div class="controls-grid">
+      <button id="btnArm" class="btn-arm">BEWAKING STARTEN</button>
+      <button id="btnManualPhoto" class="btn-photo">📷 FOTO NEMEN</button>
+      <button id="btnManualAudio" class="btn-audio">🎙️ GELUID (15M / STOP)</button>
+      <button id="btnBlackout" class="btn-blackout">🌑 SCHERM ZWART (ACTIEF HOUDEN)</button>
+    </div>
+
+    <div class="panel">
+      <label for="cameraSelect">Camera kiezen:</label>
+      <select id="cameraSelect"></select>
+
+      <label for="sensitivity">Gevoeligheid beweging (<span id="sensVal">25</span>%):</label>
+      <input type="range" id="sensitivity" min="5" max="80" value="25">
+
+      <label for="scriptUrl">Google Apps Script Web-App URL:</label>
+      <input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    </div>
+
+    <div class="panel">
+      <label>Systeemlogboek (Map: Alarm):</label>
+      <div id="logBox" class="log-box"></div>
     </div>
   </div>
 
-  <div class="controls-grid">
-    <button id="btnArm" class="btn-arm">BEWAKING STARTEN</button>
-    <button id="btnManualPhoto" class="btn-photo">📷 FOTO NEMEN</button>
-    <button id="btnManualAudio" class="btn-audio">🎙️ GELUID (15M / STOP)</button>
-    <button id="btnBlackout" class="btn-blackout">🌑 SCHERM ZWART (ACTIEF HOUDEN)</button>
+  <!-- TAB 2: BESTANDEN BEKIJKEN & VERWIJDEREN -->
+  <div id="tabFiles" class="tab-content">
+    <button id="btnRefreshFiles" class="btn-refresh">🔄 LIJST VERVERSEN</button>
+
+    <div id="previewBox" class="preview-box">
+      <div class="preview-header">
+        <span id="previewTitle" style="font-weight:bold; font-size:0.9rem; color:var(--green);"></span>
+        <button id="btnClosePreview" style="background:#334155; padding:6px 12px; min-height:36px;">✖ Sluiten</button>
+      </div>
+      <div id="previewContent" style="width:100%; display:flex; justify-content:center;"></div>
+    </div>
+
+    <div class="panel">
+      <label id="filesStatusLabel">Opgeslagen beelden en geluid in map Alarm:</label>
+      <div id="fileList" class="file-list"></div>
+    </div>
   </div>
 
-  <div class="panel">
-    <label for="cameraSelect">Camera kiezen:</label>
-    <select id="cameraSelect"></select>
-
-    <label for="sensitivity">Gevoeligheid beweging (<span id="sensVal">25</span>%):</label>
-    <input type="range" id="sensitivity" min="5" max="80" value="25">
-
-    <label for="scriptUrl">Google Apps Script Web-App URL:</label>
-    <input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/.../exec">
-  </div>
-
-  <div class="panel">
-    <label>Systeemlogboek (Map: Alarm):</label>
-    <div id="logBox" class="log-box"></div>
-  </div>
-
+  <!-- OLED ZWARTE MODUS -->
   <div id="blackoutScreen">
     <p style="font-size: 1.1rem; margin-bottom: 10px;">BEWAKING ACTIEF OP ACHTERGROND</p>
     <p id="blackoutStatus" style="font-size: 0.9rem; color: #444;">Tik 2x op het scherm om beeld terug te halen</p>
   </div>
 
   <script>
-    // Service Worker registratie
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW fout:', err));
     }
 
-    // Elementen
+    // Tabs
+    const tabBtnCam = document.getElementById('tabBtnCam');
+    const tabBtnFiles = document.getElementById('tabBtnFiles');
+    const tabCam = document.getElementById('tabCam');
+    const tabFiles = document.getElementById('tabFiles');
+
+    tabBtnCam.addEventListener('click', () => {
+      tabBtnCam.classList.add('active');
+      tabBtnFiles.classList.remove('active');
+      tabCam.classList.add('active');
+      tabFiles.classList.remove('active');
+    });
+
+    tabBtnFiles.addEventListener('click', () => {
+      tabBtnFiles.classList.add('active');
+      tabBtnCam.classList.remove('active');
+      tabFiles.classList.add('active');
+      tabCam.classList.remove('active');
+      loadDriveFiles();
+    });
+
+    // Camera & Alarm Elementen
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -134,6 +205,15 @@
     const blackoutScreen = document.getElementById('blackoutScreen');
     const blackoutStatus = document.getElementById('blackoutStatus');
 
+    // Bestanden Elementen
+    const btnRefreshFiles = document.getElementById('btnRefreshFiles');
+    const fileList = document.getElementById('fileList');
+    const filesStatusLabel = document.getElementById('filesStatusLabel');
+    const previewBox = document.getElementById('previewBox');
+    const previewTitle = document.getElementById('previewTitle');
+    const previewContent = document.getElementById('previewContent');
+    const btnClosePreview = document.getElementById('btnClosePreview');
+
     // State
     let currentStream = null;
     let isArmed = false;
@@ -151,7 +231,7 @@
     let uploadQueue = [];
     let isUploading = false;
 
-    // Opgeslagen instellingen laden
+    // Instellingen laden
     scriptUrlInput.value = localStorage.getItem('lwagt_script_url') || '';
     sensitivityInput.value = localStorage.getItem('lwagt_sensitivity') || '25';
     sensVal.textContent = sensitivityInput.value;
@@ -175,7 +255,6 @@
       if (logBox.children.length > 50) logBox.lastChild.remove();
     }
 
-    // Wake Lock zodat scherm/app niet in slaap valt
     async function requestWakeLock() {
       try {
         if ('wakeLock' in navigator && !wakeLock) {
@@ -183,7 +262,7 @@
           wakeLock.addEventListener('release', () => { wakeLock = null; });
         }
       } catch (e) {
-        addLog('WakeLock niet ondersteund: ' + e.message, 'warn');
+        addLog('WakeLock waarschuwing: ' + e.message, 'warn');
       }
     }
 
@@ -193,10 +272,8 @@
       }
     });
 
-    // Camera's ophalen en starten
     async function initCameras() {
       try {
-        // Eerst toestemming vragen om labels te zien
         const tempStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
         tempStream.getTracks().forEach(t => t.stop());
 
@@ -244,14 +321,12 @@
       startStream(cameraSelect.value);
     });
 
-    // Foto maken en in wachtrij zetten
     function takeSnapshot(prefix = 'FOTO') {
       if (!video.videoWidth) return;
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-      // Tijdstempel op de foto zetten
       const now = new Date();
       const stamp = now.toLocaleDateString('nl-NL') + ' ' + now.toLocaleTimeString('nl-NL');
       ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
@@ -268,7 +343,6 @@
       addLog(`Foto vastgelegd: ${fileName}`, 'ok');
     }
 
-    // Geluid opnemen
     function startAudioRecording(durationMs = 15 * 60 * 1000, prefix = 'ALARM_AUDIO') {
       if (isRecordingAudio || !currentStream) return;
       const audioTracks = currentStream.getAudioTracks();
@@ -299,7 +373,7 @@
           const ext = mimeType.includes('webm') ? 'webm' : 'ogg';
           const fileName = `${prefix}_${formatFileDate(startTime)}.${ext}`;
           enqueueUpload(fileName, mimeType, base64);
-          addLog(`Audio opgeslagen in wachtrij: ${fileName}`, 'ok');
+          addLog(`Audio in wachtrij: ${fileName}`, 'ok');
         };
         reader.readAsDataURL(blob);
       };
@@ -322,7 +396,6 @@
       }
     }
 
-    // Bewegingsdetectie lus
     function checkMotion() {
       if (!isArmed || isAlarmActive || !video.videoWidth) return;
 
@@ -355,7 +428,6 @@
       prevFrameData = frame;
     }
 
-    // Alarmcyclus: 15 minuten lang elke minuut 1 foto + 15 min geluid
     function triggerAlarmSequence() {
       if (isAlarmActive) return;
       isAlarmActive = true;
@@ -365,7 +437,6 @@
       blackoutStatus.textContent = '⚠️ ALARM ACTIEF - OPNAME BEZIG';
       addLog('BEWEGING GEDETECTEERD! Start 15-minuten opnamecyclus.', 'err');
 
-      // Direct foto 0 en 15 min audio starten
       takeSnapshot('ALARM_00');
       if (!isRecordingAudio) {
         startAudioRecording(15 * 60 * 1000, 'ALARM_AUDIO');
@@ -375,7 +446,6 @@
       const alarmDurationMs = 15 * 60 * 1000;
       const endTime = Date.now() + alarmDurationMs;
 
-      // Elke minuut 1 foto (minuut 1 t/m 15)
       photoSequenceInterval = setInterval(() => {
         if (minuteCount <= 15) {
           const num = String(minuteCount).padStart(2, '0');
@@ -384,7 +454,6 @@
         }
       }, 60 * 1000);
 
-      // Afteller op scherm
       countdownInterval = setInterval(() => {
         const left = Math.max(0, endTime - Date.now());
         const mins = Math.floor(left / 60000);
@@ -392,7 +461,6 @@
         alarmTimer.textContent = `Resterend: ${mins}:${String(secs).padStart(2, '0')}`;
       }, 1000);
 
-      // Na 15 minuten terug naar bewakingsmodus
       alarmEndTimeout = setTimeout(() => {
         resetAlarmToArmed();
       }, alarmDurationMs + 1500);
@@ -416,9 +484,8 @@
       }
     }
 
-    // Upload wachtrij naar Google Drive
     function enqueueUpload(fileName, mimeType, base64) {
-      uploadQueue.push({ fileName, mimeType, base64 });
+      uploadQueue.push({ action: 'upload', fileName, mimeType, base64 });
       processUploadQueue();
     }
 
@@ -426,7 +493,7 @@
       if (isUploading || uploadQueue.length === 0) return;
       const url = scriptUrlInput.value.trim();
       if (!url) {
-        addLog('Geen Google Script URL ingesteld! Bestand blijft in geheugen.', 'err');
+        addLog('Geen Google Script URL ingesteld!', 'err');
         return;
       }
 
@@ -459,7 +526,129 @@
       return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     }
 
-    // Knoppen
+    // --- BESTANDEN BEHEREN (TAB 2) ---
+    btnRefreshFiles.addEventListener('click', loadDriveFiles);
+    btnClosePreview.addEventListener('click', () => {
+      previewBox.classList.remove('visible');
+      previewContent.innerHTML = '';
+    });
+
+    async function loadDriveFiles() {
+      const url = scriptUrlInput.value.trim();
+      if (!url) {
+        filesStatusLabel.textContent = 'Vul eerst je Google Apps Script URL in op het eerste tabblad.';
+        return;
+      }
+
+      filesStatusLabel.textContent = 'Bestanden ophalen uit Google Drive...';
+      fileList.innerHTML = '';
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'list' })
+        });
+        const json = await res.json();
+        
+        if (json.status !== 'success') throw new Error(json.message);
+
+        if (json.files.length === 0) {
+          filesStatusLabel.textContent = 'De map Alarm is momenteel leeg.';
+          return;
+        }
+
+        filesStatusLabel.textContent = `Aantal bestanden in map Alarm: ${json.files.length}`;
+        json.files.forEach(file => {
+          const isImage = file.mimeType.startsWith('image/');
+          const isAudio = file.mimeType.startsWith('audio/') || file.name.endsWith('.webm') || file.name.endsWith('.ogg');
+          const icon = isImage ? '🖼️' : (isAudio ? '🔊' : '📄');
+          const dateStr = new Date(file.date).toLocaleString('nl-NL');
+          const sizeKb = Math.round(file.size / 1024);
+
+          const card = document.createElement('div');
+          card.className = 'file-item';
+          card.id = `card-${file.id}`;
+          card.innerHTML = `
+            <div class="file-header">
+              <span class="file-name">${icon} ${file.name}</span>
+            </div>
+            <div class="file-meta">${dateStr} • ${sizeKb} KB</div>
+            <div class="file-actions">
+              <button class="btn-view" onclick="viewDriveFile('${file.id}', '${file.name}', '${file.mimeType}')">
+                ${isImage ? '👁️ Bekijken' : '▶️ Afspelen'}
+              </button>
+              <button class="btn-del" onclick="deleteDriveFile('${file.id}', '${file.name}', this)">
+                🗑️ Wissen
+              </button>
+            </div>
+          `;
+          fileList.appendChild(card);
+        });
+      } catch (err) {
+        filesStatusLabel.textContent = 'Fout bij ophalen: ' + err.message;
+      }
+    }
+
+    window.viewDriveFile = async function(fileId, fileName, mimeType) {
+      const url = scriptUrlInput.value.trim();
+      previewBox.classList.add('visible');
+      previewTitle.textContent = 'Laden: ' + fileName + '...';
+      previewContent.innerHTML = '<p style="color:var(--muted); padding:20px;">Bestand downloaden van Drive...</p>';
+      previewBox.scrollIntoView({ behavior: 'smooth' });
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'getFile', fileId })
+        });
+        const json = await res.json();
+        if (json.status !== 'success') throw new Error(json.message);
+
+        previewTitle.textContent = fileName;
+        const dataUrl = `data:${json.mimeType};base64,${json.base64}`;
+
+        if (json.mimeType.startsWith('image/')) {
+          previewContent.innerHTML = `<img src="${dataUrl}" alt="${fileName}">`;
+        } else {
+          previewContent.innerHTML = `<audio controls autoplay src="${dataUrl}"></audio>`;
+        }
+      } catch (err) {
+        previewTitle.textContent = 'Fout bij laden';
+        previewContent.innerHTML = `<p style="color:var(--red);">${err.message}</p>`;
+      }
+    };
+
+    window.deleteDriveFile = async function(fileId, fileName, btnEl) {
+      if (!confirm(`Weet je zeker dat je "${fileName}" wilt verwijderen?`)) return;
+      
+      const url = scriptUrlInput.value.trim();
+      btnEl.textContent = '...';
+      btnEl.disabled = true;
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'delete', fileId })
+        });
+        const json = await res.json();
+        if (json.status !== 'success') throw new Error(json.message);
+
+        const card = document.getElementById(`card-${fileId}`);
+        if (card) card.remove();
+        addLog(`Verwijderd uit Drive: ${fileName}`, 'warn');
+        
+        if (previewTitle.textContent === fileName) {
+          previewBox.classList.remove('visible');
+          previewContent.innerHTML = '';
+        }
+      } catch (err) {
+        alert('Verwijderen mislukt: ' + err.message);
+        btnEl.textContent = '🗑️ Wissen';
+        btnEl.disabled = false;
+      }
+    };
+
+    // Knoppen Tab 1
     btnArm.addEventListener('click', () => {
       isArmed = !isArmed;
       if (isArmed) {
@@ -495,7 +684,6 @@
       }
     });
 
-    // Zwarte OLED modus (dubbelklik om te sluiten)
     btnBlackout.addEventListener('click', () => {
       requestWakeLock();
       blackoutScreen.classList.add('visible');
@@ -510,7 +698,6 @@
       lastTap = now;
     });
 
-    // Starten bij laden
     initCameras();
   </script>
 </body>
